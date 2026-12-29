@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robot Hand Legacy — Servo Simulator</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#0a0a0a;--panel:#141414;--line:#2a2a2a;--text:#f5f5f5;--muted:#a3a3a3;--red:#e10600}
+  body{background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;line-height:1.5}
+  header{border-bottom:3px solid var(--red);padding:22px 20px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:end}
+  .brand{font-size:13px;letter-spacing:4px;color:var(--red);font-weight:700}
+  h1{font-size:clamp(30px,5vw,52px);line-height:1;text-transform:uppercase;letter-spacing:1px}
+  h1 span{color:var(--red)}
+  header p{color:var(--muted);max-width:540px}
+  main{max-width:1180px;margin:0 auto;padding:22px 18px 36px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:860px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+  .card h2{font-size:15px;letter-spacing:3px;text-transform:uppercase;margin-bottom:14px}
+  .card h2 i{color:var(--red);font-style:normal}
+  svg{width:100%;height:auto;display:block;background:#0f0f0f;border:1px solid var(--line);border-radius:10px}
+  .finger{transition:transform .18s ease}
+  label{display:block;font-weight:700;margin:14px 0 4px}
+  label span{float:right;color:var(--red);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:var(--red);height:28px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  button{background:#fff;color:#000;border:0;border-radius:8px;padding:12px 18px;font-weight:700;cursor:pointer;font-size:15px}
+  button.red{background:var(--red);color:#fff}
+  button.ghost{background:transparent;color:#fff;border:1px solid var(--line)}
+  button:active{transform:translateY(1px)}
+  .meter{height:18px;background:#262626;border-radius:9px;overflow:hidden;margin-top:8px}
+  .meter div{height:100%;background:var(--red);width:0%;transition:width .18s ease}
+  pre{background:#0f0f0f;border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;font-size:14px;line-height:1.55;color:#e5e5e5}
+  .note{color:var(--muted);font-size:14px;margin-top:12px}
+  footer{border-top:1px solid var(--line);padding:20px;text-align:center;color:var(--muted);font-size:14px}
+  footer b{color:#fff;letter-spacing:2px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">LEGACY // ROBOTICS</div>
+    <h1>Robot Hand <span>Legacy</span></h1>
+  </div>
+  <p>A servo simulator for a 5-finger robot hand. Move each finger, try the grip presets, then copy the Arduino / ESP32 code with your exact servo angles.</p>
+</header>
+
+<main>
+  <div>
+    <section class="card">
+      <h2><i>01</i> &nbsp;The Hand</h2>
+      <!-- Hand drawn with SVG shapes only. Each finger is 3 segments;
+           JavaScript rotates every joint from the slider angle. -->
+      <svg id="hand" viewBox="0 0 460 520" role="img" aria-label="Robot hand with five moving fingers">
+        <!-- wrist -->
+        <rect x="178" y="452" width="104" height="56" rx="10" fill="#262626" stroke="#3a3a3a"/>
+        <rect x="178" y="470" width="104" height="6" fill="#e10600"/>
+        <!-- palm -->
+        <rect x="140" y="300" width="180" height="168" rx="26" fill="#1c1c1c" stroke="#f5f5f5" stroke-width="3"/>
+        <circle cx="230" cy="384" r="34" fill="none" stroke="#e10600" stroke-width="3"/>
+        <circle cx="230" cy="384" r="8" fill="#e10600"/>
+        <line x1="168" y1="330" x2="292" y2="330" stroke="#3a3a3a" stroke-width="3"/>
+        <!-- fingers are built by JavaScript into these groups -->
+        <g id="f-thumb"></g>
+        <g id="f-index"></g>
+        <g id="f-middle"></g>
+        <g id="f-ring"></g>
+        <g id="f-pinky"></g>
+      </svg>
+      <label>Grip strength <span id="gripVal">0%</span></label>
+      <div class="meter"><div id="gripBar"></div></div>
+      <p class="note">0&deg; = finger straight open. 180&deg; = finger fully curled into the palm.</p>
+    </section>
+  </div>
+
+  <div>
+    <section class="card">
+      <h2><i>02</i> &nbsp;Grip Presets</h2>
+      <div class="row">
+        <button type="button" data-preset="open">Open Hand</button>
+        <button type="button" data-preset="fist" class="red">Fist</button>
+        <button type="button" data-preset="point">Point</button>
+        <button type="button" data-preset="rock">Rock</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><i>03</i> &nbsp;Finger Servos</h2>
+      <div id="sliders"></div>
+    </section>
+
+    <section class="card">
+      <h2><i>04</i> &nbsp;Arduino / ESP32 Code</h2>
+      <pre id="code"></pre>
+      <div class="row" style="margin-top:14px">
+        <button type="button" id="copyBtn" class="red">Copy Code</button>
+      </div>
+      <p class="note" id="copyMsg">The code updates live as you move the sliders. Paste it into the Arduino IDE.</p>
+    </section>
+  </div>
+</main>
+
+<footer><b>ROBOT HAND LEGACY</b> &nbsp;·&nbsp; Built with HTML, CSS, JavaScript and SVG. No images — the hand is drawn with code.</footer>
+
+<script>
+"use strict";
+// One entry per finger: name, servo pin, where it sits on the palm,
+// which way it points when open, and how long each segment is.
+var FINGERS = [
+  { id: "thumb",  label: "Thumb",  pin: 3,  x: 146, y: 392, baseAngle: -52, lens: [46, 38, 30], width: 30 },
+  { id: "index",  label: "Index",  pin: 5,  x: 172, y: 302, baseAngle: -9,  lens: [52, 40, 30], width: 27 },
+  { id: "middle", label: "Middle", pin: 6,  x: 218, y: 296, baseAngle: -2,  lens: [58, 44, 32], width: 27 },
+  { id: "ring",   label: "Ring",   pin: 9,  x: 262, y: 302, baseAngle: 6,   lens: [52, 40, 30], width: 26 },
+  { id: "pinky",  label: "Pinky",  pin: 10, x: 302, y: 314, baseAngle: 14,  lens: [42, 32, 24], width: 23 }
+];
+var PRESETS = {
+  open:  { thumb: 0,   index: 0,   middle: 0,   ring: 0,   pinky: 0 },
+  fist:  { thumb: 150, index: 170, middle: 170, ring: 170, pinky: 170 },
+  point: { thumb: 160, index: 0,   middle: 170, ring: 170, pinky: 170 },
+  rock:  { thumb: 160, index: 0,   middle: 170, ring: 170, pinky: 0 }
+};
+var angles = { thumb: 0, index: 0, middle: 0, ring: 0, pinky: 0 };
+
+// Build one finger: 3 nested groups, so each joint bends the rest of the finger.
+function buildFinger(f) {
+  var root = document.getElementById("f-" + f.id);
+  var html = "";
+  f.lens.forEach(function (len, i) {
+    var w = f.width - i * 3;
+    var shift = i === 0 ? "" : ' transform="translate(0 ' + (-f.lens[i - 1]) + ')"';
+    html += '<g class="finger"' + shift + ">"
+      + '<rect x="' + (-w / 2) + '" y="' + (-len) + '" width="' + w + '" height="' + (len + 6)
+      + '" rx="9" fill="' + (i === 2 ? "#f5f5f5" : "#262626")
+      + '" stroke="#f5f5f5" stroke-width="2.5"/>'
+      + '<circle r="6" fill="#e10600"/>';
+  });
+  html += "</g></g></g>";
+  root.innerHTML = html;
+  root.setAttribute("transform", "translate(" + f.x + " " + f.y + ") rotate(" + f.baseAngle + ")");
+  return Array.prototype.slice.call(root.querySelectorAll("g.finger"));
+}
+var jointMap = {};
+FINGERS.forEach(function (f) { jointMap[f.id] = buildFinger(f); });
+
+// Build the 5 sliders.
+var slidersBox = document.getElementById("sliders");
+FINGERS.forEach(function (f) {
+  var label = document.createElement("label");
+  label.setAttribute("for", "s-" + f.id);
+  label.innerHTML = f.label + " servo (pin " + f.pin + ") <span id='v-" + f.id + "'>0&deg;</span>";
+  var input = document.createElement("input");
+  input.type = "range"; input.min = 0; input.max = 180; input.value = 0;
+  input.id = "s-" + f.id;
+  input.addEventListener("input", function () {
+    angles[f.id] = Number(input.value);
+    update();
+  });
+  slidersBox.appendChild(label);
+  slidersBox.appendChild(input);
+});
+
+function setPreset(name) {
+  var p = PRESETS[name];
+  FINGERS.forEach(function (f) {
+    angles[f.id] = p[f.id];
+    document.getElementById("s-" + f.id).value = p[f.id];
+  });
+  update();
+}
+document.querySelectorAll("[data-preset]").forEach(function (btn) {
+  btn.addEventListener("click", function () { setPreset(btn.getAttribute("data-preset")); });
+});
+
+function update() {
+  var total = 0;
+  FINGERS.forEach(function (f) {
+    var a = angles[f.id];
+    total += a;
+    document.getElementById("v-" + f.id).innerHTML = a + "&deg;";
+    // Spread the servo angle over the 3 joints so the finger curls naturally.
+    var bend = [a * 0.42, a * 0.36, a * 0.30];
+    jointMap[f.id].forEach(function (g, i) {
+      var shift = i === 0 ? "" : "translate(0 " + (-f.lens[i - 1]) + ") ";
+      g.setAttribute("transform", shift + "rotate(" + bend[i].toFixed(1) + ")");
+    });
+  });
+  var grip = Math.round(total / (5 * 180) * 100);
+  document.getElementById("gripVal").textContent = grip + "%";
+  document.getElementById("gripBar").style.width = grip + "%";
+  document.getElementById("code").textContent = buildCode();
+}
+
+function buildCode() {
+  var lines = [];
+  lines.push("// Robot Hand Legacy — servo angles from the simulator");
+  lines.push("// Works on Arduino Uno/Nano. For ESP32, use the ESP32Servo");
+  lines.push("// library instead of Servo.h and pick PWM pins on your board.");
+  lines.push("#include <Servo.h>");
+  lines.push("");
+  FINGERS.forEach(function (f) { lines.push("Servo " + f.id + "Servo;"); });
+  lines.push("");
+  lines.push("void setup() {");
+  FINGERS.forEach(function (f) {
+    lines.push("  " + f.id + "Servo.attach(" + f.pin + ");  // " + f.label);
+  });
+  lines.push("}");
+  lines.push("");
+  lines.push("void loop() {");
+  FINGERS.forEach(function (f) {
+    lines.push("  " + f.id + "Servo.write(" + angles[f.id] + ");  // " + f.label + " " + angles[f.id] + " degrees");
+  });
+  lines.push("  delay(500);  // hold this grip");
+  lines.push("}");
+  return lines.join("\n");
+}
+
+document.getElementById("copyBtn").addEventListener("click", function () {
+  var text = document.getElementById("code").textContent;
+  var msg = document.getElementById("copyMsg");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () {
+      msg.textContent = "Copied. Paste it into the Arduino IDE.";
+    }, function () {
+      msg.textContent = "Copy failed — select the code and copy it by hand.";
+    });
+  } else {
+    msg.textContent = "Select the code above and copy it by hand.";
+  }
+});
+
+update();
+</script>
+</body>
+</html>
